@@ -15,6 +15,7 @@ jobs:
     outputs:
       skip: ${{ steps.get-version.outputs.skip }}
       version: ${{ steps.get-version.outputs.version }}
+      branch: ${{ steps.get-version.outputs.branch }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -26,35 +27,37 @@ jobs:
           fetch-depth: 0
       - name: Check the APK version
         id: get-version
+        env:
+          FORCE_UPDATE: ${{ github.event.inputs.force_update }}
         run: |
-          # If current version is the same as the latest version, exit
-          latest_version=$(curl -s https://ba.pokeguy.dev/com.YostarJP.BlueArchive/version.txt)
+          raw_version=$(curl -sS --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60 https://ba.pokeguy.dev/com.YostarJP.BlueArchive/version.txt)
+          latest_version=$(printf '%s' "$raw_version" | tr -d '\r\n')
+          if [[ ! "$latest_version" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "::error::Invalid latest APK version fetched: '$latest_version'"
+            exit 1
+          fi
           echo "::notice title=Latest APK Version::$latest_version"
-          # Skip this step if the version.txt file does not exist
+          branch_name="feat/generate-protos-${latest_version}"
+          echo "version=$latest_version" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch_name" >> "$GITHUB_OUTPUT"
+          # Skip comparison if the version.txt file does not exist
           if [ ! -f version.txt ]; then
             echo "Version file not found."
-            # Update the version.txt file with the latest version
-            echo "version=$latest_version" >> $GITHUB_OUTPUT
-            echo "skip=false" >> $GITHUB_OUTPUT
+            echo "skip=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Exit 0 if env variable SKIP is true
-          if [ "${{ github.event.inputs.force_update }}" = "true" ]; then
+          if [ "$FORCE_UPDATE" = "true" ]; then
             echo "Forcing update..."
-            echo "skip=false" >> $GITHUB_OUTPUT
-            echo "version=$latest_version" >> $GITHUB_OUTPUT
+            echo "skip=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          current_version=$(cat version.txt)
+          current_version=$(tr -d '\r\n' < version.txt)
           if [ "$current_version" = "$latest_version" ]; then
             echo "Current version is the same as the latest version: $current_version. Skipping..."
-            echo "skip=true" >> $GITHUB_OUTPUT
-            echo "version=$latest_version" >> $GITHUB_OUTPUT
+            echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Update the version.txt file with the latest version
-          echo "version=$latest_version" >> $GITHUB_OUTPUT
-          echo "skip=false" >> $GITHUB_OUTPUT
+          echo "skip=false" >> "$GITHUB_OUTPUT"
 
   check-branch:
     runs-on: ubuntu-latest
@@ -65,17 +68,18 @@ jobs:
     steps:
       - name: Check if branch already exists
         id: check-branch
-        run: |
-          branch_name="chore/generate-schema-${{ needs.determine-version.outputs.version }}"
-          if gh api repos/${{ github.repository }}/branches/"$branch_name" --silent 2>/dev/null; then
-            echo "Branch $branch_name already exists. Skipping workflow."
-            echo "should_run=false" >> $GITHUB_OUTPUT
-          else
-            echo "Branch does not exist. Proceeding with schema generation."
-            echo "should_run=true" >> $GITHUB_OUTPUT
-          fi
         env:
           GH_TOKEN: ${{ github.token }}
+          BRANCH_NAME: ${{ needs.determine-version.outputs.branch }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh api "repos/${REPO}/branches/${BRANCH_NAME}" --silent 2>/dev/null; then
+            echo "Branch $BRANCH_NAME already exists. Skipping workflow."
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Branch does not exist. Proceeding with schema generation."
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          fi
 
   generate-schema:
     runs-on: ubuntu-latest
@@ -93,7 +97,9 @@ jobs:
         with:
           ssh-private-key: ${{secrets.BLUEARCHIVE_TOGO_PRIVATE_KEY}}
       - name: Download decompiled zip file
-        run: curl -s https://ba.pokeguy.dev/com.YostarJP.BlueArchive/${{ needs.determine-version.outputs.version }}/decompiled.zip -o output.zip
+        env:
+          VERSION: ${{ needs.determine-version.outputs.version }}
+        run: curl -sS --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60 "https://ba.pokeguy.dev/com.YostarJP.BlueArchive/${VERSION}/decompiled.zip" -o output.zip
       - name: Unzip the file
         run: unzip output.zip -d output "DiffableCs/BlueArchive/**"
       - name: Setup Go
@@ -103,10 +109,11 @@ jobs:
       - name: Generate the schema
         env:
           GOPRIVATE: github.com/arisu-archive
+          VERSION: ${{ needs.determine-version.outputs.version }}
         run: |
           git config --global --add url."git@github.com:".insteadOf "https://github.com/"
           go run github.com/arisu-archive/bluearchive-togo/cmd/ba-togo@latest convert -i ./output/DiffableCs/BlueArchive -o protos -n "MX.NetworkProtocol" -m "github.com/arisu-archive/plana-protos" --map "FlatData=github.com/arisu-archive/plana-flatbuffers/go/flatdata" --omit-empty --omit-zero
-          echo -n "${{ needs.determine-version.outputs.version }}" > version.txt
+          printf '%s' "$VERSION" > version.txt
           git config --global --unset url."git@github.com:".insteadOf "https://github.com/"
           go run github.com/dmarkham/enumer@latest -type=Protocol -trimprefix=Protocol_ ./protos/Protocol.go
           go run github.com/dmarkham/enumer@latest -type=WebAPIErrorCode -trimprefix=WebAPIErrorCode_ ./protos/WebAPIErrorCode.go
@@ -123,15 +130,17 @@ jobs:
           message: "feat(apk): generate protos for ${{ needs.determine-version.outputs.version }}"
           default_author: github_actions
           push: true
-          new_branch: feat/generate-protos-${{ needs.determine-version.outputs.version }}
+          new_branch: ${{ needs.determine-version.outputs.branch }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Create pull request
-        run: |
-          gh pr create -B master -H "feat/generate-protos-${{ needs.determine-version.outputs.version }}" \
-                        --title 'feat(protos): generate protos for ${{ needs.determine-version.outputs.version }}' \
-                        --body '* Version: ${{ needs.determine-version.outputs.version }}' \
-                        --label needs-review \
-                        --label auto-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH_NAME: ${{ needs.determine-version.outputs.branch }}
+          VERSION: ${{ needs.determine-version.outputs.version }}
+        run: |
+          gh pr create -B master -H "$BRANCH_NAME" \
+                        --title "feat(protos): generate protos for ${VERSION}" \
+                        --body "* Version: ${VERSION}" \
+                        --label needs-review \
+                        --label auto-release
