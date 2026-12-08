@@ -4,16 +4,38 @@ on:
   repository_dispatch:
     types: [bump-flatbuffers]
   workflow_dispatch:
+    inputs:
+      flatbuffers_version:
+        description: "Exact plana-flatbuffers tag (e.g. v0.19.0)"
+        type: string
+        required: true
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   bump:
     name: Bump plana flatbuffers
     runs-on: ubuntu-latest
     steps:
+      - name: Resolve and validate flatbuffers version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.flatbuffers_version }}
+          PAYLOAD_VERSION: ${{ github.event.client_payload.flatbuffers_version }}
+        run: |
+          if [ "$EVENT_NAME" = "repository_dispatch" ]; then
+            ver="$PAYLOAD_VERSION"
+          else
+            ver="$INPUT_VERSION"
+          fi
+          if [[ ! "$ver" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid or missing flatbuffers_version: '$ver' (expected ^v[0-9]+\.[0-9]+\.[0-9]+$)"
+            exit 1
+          fi
+          echo "flatbuffers_version=$ver" >> "$GITHUB_OUTPUT"
+
       - name: Checkout code
         uses: actions/checkout@v6
         with:
@@ -22,13 +44,14 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.26"
+          go-version-file: go.mod
 
       - name: Bump flatbuffers dependencies
         env:
           GOPRIVATE: github.com/arisu-archive
+          FLATBUFFERS_VERSION: ${{ steps.version.outputs.flatbuffers_version }}
         run: |
-          go get -u github.com/arisu-archive/plana-flatbuffers@latest
+          go get "github.com/arisu-archive/plana-flatbuffers@${FLATBUFFERS_VERSION}"
           go mod tidy
 
       - name: Check for changes
@@ -36,23 +59,38 @@ jobs:
         run: |
           if git diff --quiet go.mod go.sum; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No version changes; both packages already at latest."
+            echo "No version changes; plana-flatbuffers already at requested version."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Create GitHub App token
+        id: app-token
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_CHAIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_CHAIN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
 
       - name: Create pull request
         if: steps.diff.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v7
         with:
-          branch: chore/bump-flatbuffers
+          token: ${{ steps.app-token.outputs.token }}
+          branch: chore/bump-flatbuffers-${{ steps.version.outputs.flatbuffers_version }}
           base: master
-          commit-message: "fix(deps): bump plana-flatbuffers to latest"
-          title: "fix(deps): bump plana-flatbuffers to latest"
+          commit-message: "fix(deps): bump plana-flatbuffers to ${{ steps.version.outputs.flatbuffers_version }}"
+          title: "fix(deps): bump plana-flatbuffers to ${{ steps.version.outputs.flatbuffers_version }}"
           body: |
-            Automated bump of `plana-flatbuffers` to their latest versions.
+            Automated bump of `plana-flatbuffers` to `${{ steps.version.outputs.flatbuffers_version }}`.
 
             Triggered by `${{ github.event_name }}` — [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
+          add-paths: |
+            go.mod
+            go.sum
           author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
           committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
           delete-branch: true
