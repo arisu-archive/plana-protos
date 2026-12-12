@@ -177,6 +177,7 @@ const (
 	WebAPIErrorCode_MailReceiveRequestInvalid                      WebAPIErrorCode = 7000
 	WebAPIErrorCode_MissionCannotComplete                          WebAPIErrorCode = 8000
 	WebAPIErrorCode_MissionRewardInvalid                           WebAPIErrorCode = 8001
+	WebAPIErrorCode_MissionRetroactiveInvalidRequest               WebAPIErrorCode = 8002
 	WebAPIErrorCode_AttendanceInvalid                              WebAPIErrorCode = 9000
 	WebAPIErrorCode_ShopExcelNotFound                              WebAPIErrorCode = 10000
 	WebAPIErrorCode_ShopAndGoodsNotMatched                         WebAPIErrorCode = 10001
@@ -474,6 +475,9 @@ const (
 	WebAPIErrorCode_EventContentConcentrationCannotSkipRound       WebAPIErrorCode = 36022
 	WebAPIErrorCode_EventContentClueSearchCannotSubmit             WebAPIErrorCode = 36023
 	WebAPIErrorCode_EventContentClueSearchCannotCompleteRound      WebAPIErrorCode = 36024
+	WebAPIErrorCode_EventContentTreasureCertainOpenNotEnabled      WebAPIErrorCode = 36025
+	WebAPIErrorCode_EventContentTreasureCertainOpenAllFound        WebAPIErrorCode = 36026
+	WebAPIErrorCode_EventContentTreasureCertainOpenNoStack         WebAPIErrorCode = 36027
 	WebAPIErrorCode_MiniGameStageIsNotOpen                         WebAPIErrorCode = 37000
 	WebAPIErrorCode_MiniGameStageInvalidResult                     WebAPIErrorCode = 37001
 	WebAPIErrorCode_MiniGameShootingStageInvlid                    WebAPIErrorCode = 37002
@@ -667,8 +671,14 @@ const (
 	WebAPIErrorCode_CharacterAdaptationAlreadyMaxStep              WebAPIErrorCode = 58009
 	WebAPIErrorCode_ClanAssistDeniedByCharacterAdaptation          WebAPIErrorCode = 58010
 	WebAPIErrorCode_EchelonDeniedByCharacterAdaptation             WebAPIErrorCode = 58011
+	WebAPIErrorCode_PermanentMiniGameRewardNotReceivable           WebAPIErrorCode = 59000
+	WebAPIErrorCode_PermanentMiniGameNotEnoughSessionPoint         WebAPIErrorCode = 59001
+	WebAPIErrorCode_PermanentMiniGameNotSessionCostMode            WebAPIErrorCode = 59002
+	WebAPIErrorCode_MiniGameDefenseInvalidBattleResult             WebAPIErrorCode = 59003
 	WebAPIErrorCode_FieldDataNotFound                              WebAPIErrorCode = 60000
+	WebAPIErrorCode_VoiceMailNotReceived                           WebAPIErrorCode = 60000
 	WebAPIErrorCode_FieldInteracionFailed                          WebAPIErrorCode = 60001
+	WebAPIErrorCode_VoiceMailAlreadyRead                           WebAPIErrorCode = 60001
 	WebAPIErrorCode_FieldQuestClearFailed                          WebAPIErrorCode = 60002
 	WebAPIErrorCode_FieldInvalidSceneChangedRequest                WebAPIErrorCode = 60003
 	WebAPIErrorCode_FieldInvalidEndDateRequest                     WebAPIErrorCode = 60004

@@ -18,4 +18,7 @@ type TBGBoardSaveDB struct {
 	BestClearRecord                *mapx.OrderedMap[int32, *TBGThemaClearRecord] `json:"clearlog"`
 	HiddenTreasureRecord           []int32                                       `json:"htr_idx"`
 	HiddenPotalOpenConditionRecord []int32                                       `json:"hcr_idx"`
+	SessionPoint                   int64                                         `json:"spt,omitempty,omitzero"`
+	SessionScore                   int64                                         `json:"ssc,omitempty,omitzero"`
+	SessionStarted                 bool                                          `json:"sst,omitempty,omitzero"`
 }
