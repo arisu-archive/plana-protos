@@ -28,7 +28,8 @@ jobs:
         id: get-version
         run: |
           # If current version is the same as the latest version, exit
-          latest_version=$(curl -s https://ba.pokeguy.dev/com.YostarJP.BlueArchive/version.txt)
+          latest_version=$(curl -sfL --retry 3 https://ba.pokeguy.dev/com.YostarJP.BlueArchive/version.txt)
+          [[ "$latest_version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Invalid APK version: $latest_version"; exit 1; }
           echo "::notice title=Latest APK Version::$latest_version"
           # Skip this step if the version.txt file does not exist
           if [ ! -f version.txt ]; then
@@ -66,7 +67,7 @@ jobs:
       - name: Check if branch already exists
         id: check-branch
         run: |
-          branch_name="chore/generate-schema-${{ needs.determine-version.outputs.version }}"
+          branch_name="feat/generate-protos-${{ needs.determine-version.outputs.version }}"
           if gh api repos/${{ github.repository }}/branches/"$branch_name" --silent 2>/dev/null; then
             echo "Branch $branch_name already exists. Skipping workflow."
             echo "should_run=false" >> $GITHUB_OUTPUT
@@ -93,7 +94,7 @@ jobs:
         with:
           ssh-private-key: ${{secrets.BLUEARCHIVE_TOGO_PRIVATE_KEY}}
       - name: Download decompiled zip file
-        run: curl -s https://ba.pokeguy.dev/com.YostarJP.BlueArchive/${{ needs.determine-version.outputs.version }}/decompiled.zip -o output.zip
+        run: curl -sfL --retry 3 "https://ba.pokeguy.dev/com.YostarJP.BlueArchive/${{ needs.determine-version.outputs.version }}/decompiled.zip" -o output.zip
       - name: Unzip the file
         run: unzip output.zip -d output "DiffableCs/BlueArchive/**"
       - name: Setup Go
