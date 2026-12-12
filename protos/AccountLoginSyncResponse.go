@@ -31,6 +31,7 @@ type AccountLoginSyncResponse struct {
 	MultiFloorRaidLoginResponse              *MultiFloorRaidLoginResponse              `json:",omitempty,omitzero"`
 	TacticalRelayLobbyResponse               *TacticalRelayLobbyResponse               `json:",omitempty,omitzero"`
 	CharacterAdaptationSyncResponse          *CharacterAdaptationSyncResponse          `json:",omitempty,omitzero"`
+	VoiceMailListResponse                    *VoiceMailListResponse                    `json:",omitempty,omitzero"`
 	FriendCount                              int64                                     `json:",omitempty,omitzero"`
 	FriendCode                               string                                    `json:",omitempty,omitzero"`
 	PickupFirstGetHistoryDBs                 []*PickupFirstGetHistoryDB
