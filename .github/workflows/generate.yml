@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: generate-protos
@@ -46,16 +47,19 @@ jobs:
       - name: Check the APK version
         id: get-version
         env:
+          GH_TOKEN: ${{ github.token }}
           FORCE_UPDATE: ${{ inputs.force_update }}
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_FB_VERSION: ${{ inputs.flatbuffers_version }}
         run: |
           if [ -n "$INPUT_VERSION" ]; then
+            [[ "$INPUT_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Invalid APK version: $INPUT_VERSION"; exit 1; }
             target_version="$INPUT_VERSION"
           else
             target_version=$(curl -sfL --retry 3 https://ba.pokeguy.dev/com.YostarJP.BlueArchive/version.txt)
+            target_version=${target_version%$'\r'}
+            [[ "$target_version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Invalid APK version: $target_version"; exit 1; }
           fi
-          [[ "$target_version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Invalid APK version: $target_version"; exit 1; }
           echo "::notice title=Target APK Version::$target_version"
 
           if [ -n "$INPUT_FB_VERSION" ]; then
@@ -71,30 +75,40 @@ jobs:
             exit 0
           fi
 
+          needs_update=false
           if [ ! -f version.txt ]; then
             echo "Version file not found."
-            echo "skip=false" >> "$GITHUB_OUTPUT"
+            needs_update=true
+          else
+            current_version=$(tr -d '\r\n' < version.txt)
+            if [ "$current_version" != "$target_version" ]; then
+              echo "Version differs ($current_version -> $target_version)."
+              needs_update=true
+            elif [ -n "$INPUT_FB_VERSION" ]; then
+              escaped_fb_ver="${INPUT_FB_VERSION//./\\.}"
+              if [ ! -f go.mod ] || ! grep -Eq "^[[:space:]]*(require[[:space:]]+)?github\.com/arisu-archive/plana-flatbuffers[[:space:]]+${escaped_fb_ver}([[:space:]]|$)" go.mod; then
+                echo "go.mod does not match target plana-flatbuffers $INPUT_FB_VERSION."
+                needs_update=true
+              fi
+            fi
+          fi
+
+          if [ "$needs_update" = "false" ]; then
+            echo "Current version is up to date ($current_version). Skipping..."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          current_version=$(cat version.txt)
-          if [ "$current_version" != "$target_version" ]; then
-            echo "Version differs ($current_version -> $target_version)."
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if [ -n "$INPUT_FB_VERSION" ]; then
-            escaped_fb_ver="${INPUT_FB_VERSION//./\\.}"
-            if [ ! -f go.mod ] || ! grep -Eq "^[[:space:]]*(require[[:space:]]+)?github\.com/arisu-archive/plana-flatbuffers[[:space:]]+${escaped_fb_ver}([[:space:]]|$)" go.mod; then
-              echo "go.mod does not match target plana-flatbuffers $INPUT_FB_VERSION."
-              echo "skip=false" >> "$GITHUB_OUTPUT"
+          if [ -z "$INPUT_FB_VERSION" ]; then
+            open_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base master --head "feat/generate-protos-${target_version}" --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository == false) | .number][0] // ""')
+            if [ -n "$open_pr" ]; then
+              echo "::notice title=Open PR Exists::Open PR #${open_pr} already exists for feat/generate-protos-${target_version}. Skipping unpinned run to preserve PR state."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
           fi
 
-          echo "Current version is up to date ($current_version). Skipping..."
-          echo "skip=true" >> "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
 
   generate-schema:
     runs-on: ubuntu-latest
