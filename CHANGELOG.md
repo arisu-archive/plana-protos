@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/arisu-archive/plana-protos/compare/v1.9.1...v1.10.0) (2026-12-13)
+
+
+### Features
+
+* **apk:** generate protos for 1.75.479435 ([#68](https://github.com/arisu-archive/plana-protos/issues/68)) ([4eeb5a0](https://github.com/arisu-archive/plana-protos/commit/4eeb5a03e6771d731a83ddf9bdb5976e76087423))
+
 ## [1.9.1](https://github.com/arisu-archive/plana-protos/compare/v1.9.0...v1.9.1) (2026-12-08)
 
 
