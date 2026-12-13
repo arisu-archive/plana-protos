@@ -1,4 +1,5 @@
 name: Generate protocols from Decompiled Code
+
 on:
   schedule:
     - cron: "0 */2 * * *"
@@ -8,6 +9,24 @@ on:
         type: boolean
         required: false
         description: "Force update the library"
+      version:
+        type: string
+        required: false
+        default: ""
+        description: "Target APK version (optional, defaults to latest)"
+      flatbuffers_version:
+        type: string
+        required: false
+        default: ""
+        description: "Target plana-flatbuffers version (optional, e.g. v0.20.0)"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: generate-protos
+  cancel-in-progress: false
 
 jobs:
   determine-version:
@@ -15,6 +34,7 @@ jobs:
     outputs:
       skip: ${{ steps.get-version.outputs.skip }}
       version: ${{ steps.get-version.outputs.version }}
+      flatbuffers_version: ${{ steps.get-version.outputs.flatbuffers_version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -22,81 +42,93 @@ jobs:
           ref: master
           sparse-checkout: |
             version.txt
+            go.mod
           sparse-checkout-cone-mode: false
-          fetch-depth: 0
       - name: Check the APK version
         id: get-version
-        run: |
-          # If current version is the same as the latest version, exit
-          latest_version=$(curl -sfL --retry 3 https://ba.pokeguy.dev/com.YostarJP.BlueArchive/version.txt)
-          [[ "$latest_version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Invalid APK version: $latest_version"; exit 1; }
-          echo "::notice title=Latest APK Version::$latest_version"
-          # Skip this step if the version.txt file does not exist
-          if [ ! -f version.txt ]; then
-            echo "Version file not found."
-            # Update the version.txt file with the latest version
-            echo "version=$latest_version" >> $GITHUB_OUTPUT
-            echo "skip=false" >> $GITHUB_OUTPUT
-            exit 0
-          fi
-          # Exit 0 if env variable SKIP is true
-          if [ "${{ github.event.inputs.force_update }}" = "true" ]; then
-            echo "Forcing update..."
-            echo "skip=false" >> $GITHUB_OUTPUT
-            echo "version=$latest_version" >> $GITHUB_OUTPUT
-            exit 0
-          fi
-          current_version=$(cat version.txt)
-          if [ "$current_version" = "$latest_version" ]; then
-            echo "Current version is the same as the latest version: $current_version. Skipping..."
-            echo "skip=true" >> $GITHUB_OUTPUT
-            echo "version=$latest_version" >> $GITHUB_OUTPUT
-            exit 0
-          fi
-          # Update the version.txt file with the latest version
-          echo "version=$latest_version" >> $GITHUB_OUTPUT
-          echo "skip=false" >> $GITHUB_OUTPUT
-
-  check-branch:
-    runs-on: ubuntu-latest
-    needs: determine-version
-    if: needs.determine-version.outputs.skip == 'false'
-    outputs:
-      should_run: ${{ steps.check-branch.outputs.should_run }}
-    steps:
-      - name: Check if branch already exists
-        id: check-branch
-        run: |
-          branch_name="feat/generate-protos-${{ needs.determine-version.outputs.version }}"
-          if gh api repos/${{ github.repository }}/branches/"$branch_name" --silent 2>/dev/null; then
-            echo "Branch $branch_name already exists. Skipping workflow."
-            echo "should_run=false" >> $GITHUB_OUTPUT
-          else
-            echo "Branch does not exist. Proceeding with schema generation."
-            echo "should_run=true" >> $GITHUB_OUTPUT
-          fi
         env:
           GH_TOKEN: ${{ github.token }}
+          FORCE_UPDATE: ${{ inputs.force_update }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_FB_VERSION: ${{ inputs.flatbuffers_version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            [[ "$INPUT_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Invalid APK version: $INPUT_VERSION"; exit 1; }
+            target_version="$INPUT_VERSION"
+          else
+            target_version=$(curl -sfL --retry 3 https://ba.pokeguy.dev/com.YostarJP.BlueArchive/version.txt)
+            target_version=${target_version%$'\r'}
+            [[ "$target_version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Invalid APK version: $target_version"; exit 1; }
+          fi
+          echo "::notice title=Target APK Version::$target_version"
+
+          if [ -n "$INPUT_FB_VERSION" ]; then
+            [[ "$INPUT_FB_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid flatbuffers_version: $INPUT_FB_VERSION"; exit 1; }
+          fi
+
+          echo "version=$target_version" >> "$GITHUB_OUTPUT"
+          echo "flatbuffers_version=$INPUT_FB_VERSION" >> "$GITHUB_OUTPUT"
+
+          if [ "$FORCE_UPDATE" = "true" ]; then
+            echo "Forcing update..."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          needs_update=false
+          if [ ! -f version.txt ]; then
+            echo "Version file not found."
+            needs_update=true
+          else
+            current_version=$(tr -d '\r\n' < version.txt)
+            if [ "$current_version" != "$target_version" ]; then
+              echo "Version differs ($current_version -> $target_version)."
+              needs_update=true
+            elif [ -n "$INPUT_FB_VERSION" ]; then
+              escaped_fb_ver="${INPUT_FB_VERSION//./\\.}"
+              if [ ! -f go.mod ] || ! grep -Eq "^[[:space:]]*(require[[:space:]]+)?github\.com/arisu-archive/plana-flatbuffers[[:space:]]+${escaped_fb_ver}([[:space:]]|$)" go.mod; then
+                echo "go.mod does not match target plana-flatbuffers $INPUT_FB_VERSION."
+                needs_update=true
+              fi
+            fi
+          fi
+
+          if [ "$needs_update" = "false" ]; then
+            echo "Current version is up to date ($current_version). Skipping..."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$INPUT_FB_VERSION" ]; then
+            open_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base master --head "feat/generate-protos-${target_version}" --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository == false) | .number][0] // ""')
+            if [ -n "$open_pr" ]; then
+              echo "::notice title=Open PR Exists::Open PR #${open_pr} already exists for feat/generate-protos-${target_version}. Skipping unpinned run to preserve PR state."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          echo "skip=false" >> "$GITHUB_OUTPUT"
 
   generate-schema:
     runs-on: ubuntu-latest
-    needs: [determine-version, check-branch]
-    if: needs.check-branch.outputs.should_run == 'true'
+    needs: determine-version
+    if: needs.determine-version.outputs.skip == 'false'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           ref: master
-          sparse-checkout-cone-mode: false
-          fetch-depth: 0
       - name: Setup SSH agent
         uses: webfactory/ssh-agent@v0.10.0
         with:
-          ssh-private-key: ${{secrets.BLUEARCHIVE_TOGO_PRIVATE_KEY}}
+          ssh-private-key: ${{ secrets.BLUEARCHIVE_TOGO_PRIVATE_KEY }}
       - name: Download decompiled zip file
-        run: curl -sfL --retry 3 "https://ba.pokeguy.dev/com.YostarJP.BlueArchive/${{ needs.determine-version.outputs.version }}/decompiled.zip" -o output.zip
+        env:
+          VER: ${{ needs.determine-version.outputs.version }}
+        run: curl -sfL --retry 3 "https://ba.pokeguy.dev/com.YostarJP.BlueArchive/${VER}/decompiled.zip" -o "${RUNNER_TEMP}/output.zip"
       - name: Unzip the file
-        run: unzip output.zip -d output "DiffableCs/BlueArchive/**"
+        run: unzip "${RUNNER_TEMP}/output.zip" -d output "DiffableCs/BlueArchive/**"
       - name: Setup Go
         uses: actions/setup-go@v6
         with:
@@ -104,35 +136,52 @@ jobs:
       - name: Generate the schema
         env:
           GOPRIVATE: github.com/arisu-archive
+          VER: ${{ needs.determine-version.outputs.version }}
+          FB_VER: ${{ needs.determine-version.outputs.flatbuffers_version }}
         run: |
           git config --global --add url."git@github.com:".insteadOf "https://github.com/"
           go run github.com/arisu-archive/bluearchive-togo/cmd/ba-togo@latest convert -i ./output/DiffableCs/BlueArchive -o protos -n "MX.NetworkProtocol" -m "github.com/arisu-archive/plana-protos" --map "FlatData=github.com/arisu-archive/plana-flatbuffers/go/flatdata" --omit-empty --omit-zero
-          echo -n "${{ needs.determine-version.outputs.version }}" > version.txt
+          printf '%s' "$VER" > version.txt
           git config --global --unset url."git@github.com:".insteadOf "https://github.com/"
+          if [ -n "$FB_VER" ]; then
+            GOPRIVATE=github.com/arisu-archive go get "github.com/arisu-archive/plana-flatbuffers@${FB_VER}"
+          fi
           go run github.com/dmarkham/enumer@latest -type=Protocol -trimprefix=Protocol_ ./protos/Protocol.go
           go run github.com/dmarkham/enumer@latest -type=WebAPIErrorCode -trimprefix=WebAPIErrorCode_ ./protos/WebAPIErrorCode.go
-          go mod tidy
+          GOPRIVATE=github.com/arisu-archive go mod tidy
       - name: Fix the linting issues
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.16.0
           args: --fix ./...
-      - name: Commit and push changes
-        uses: EndBug/add-and-commit@v10
+      - name: Verify generated code
+        run: go build ./... && go vet ./...
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          add: "['./protos', 'version.txt', 'go.mod', 'go.sum']"
-          message: "feat(apk): generate protos for ${{ needs.determine-version.outputs.version }}"
-          default_author: github_actions
-          push: true
-          new_branch: feat/generate-protos-${{ needs.determine-version.outputs.version }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+          client-id: ${{ vars.RELEASE_CHAIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_CHAIN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
       - name: Create pull request
-        run: |
-          gh pr create -B master -H "feat/generate-protos-${{ needs.determine-version.outputs.version }}" \
-                        --title 'feat(protos): generate protos for ${{ needs.determine-version.outputs.version }}' \
-                        --body '* Version: ${{ needs.determine-version.outputs.version }}' \
-                        --label needs-review \
-                        --label auto-release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          base: master
+          branch: feat/generate-protos-${{ needs.determine-version.outputs.version }}
+          commit-message: "feat(protos): generate protos for ${{ needs.determine-version.outputs.version }}"
+          title: "feat(protos): generate protos for ${{ needs.determine-version.outputs.version }}"
+          body: "* Version: ${{ needs.determine-version.outputs.version }}"
+          labels: |
+            needs-review
+            auto-release
+          author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          add-paths: |
+            protos
+            version.txt
+            go.mod
+            go.sum
+          delete-branch: true
