@@ -27,7 +27,6 @@ type ParcelResultDB struct {
 	CharacterNewUniqueIds           []int64
 	SecretStoneCharacterIdAndCounts *mapx.OrderedMap[int64, int32]
 	DisplaySequence                 []*ParcelInfo
-	ParcelForMission                []*ParcelInfo
 	ParcelResultStepInfoList        []*ParcelResultStepInfo
 	BaseAccountExp                  int64 `json:",omitempty,omitzero"`
 	AdditionalAccountExp            int64 `json:",omitempty,omitzero"`

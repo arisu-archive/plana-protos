@@ -33,6 +33,8 @@ const (
 	Protocol_Account_RequestBirthdayMail                Protocol = 1019
 	Protocol_Account_CheckAccountLevelReward            Protocol = 1020
 	Protocol_Account_ReceiveAccountLevelReward          Protocol = 1021
+	Protocol_Account_CheckMigrationAgree                Protocol = 1022
+	Protocol_Account_GetMigrationUrl                    Protocol = 1023
 	Protocol_Character_List                             Protocol = 2000
 	Protocol_Character_Transcendence                    Protocol = 2001
 	Protocol_Character_ExpGrowth                        Protocol = 2002
@@ -414,6 +416,7 @@ const (
 	Protocol_MiniGame_TankRaceLevelUp                   Protocol = 35054
 	Protocol_MiniGame_TankRaceSweep                     Protocol = 35055
 	Protocol_MiniGame_TankRaceEndFreeStage              Protocol = 35056
+	Protocol_MiniGame_RoadPuzzleSelectSkill             Protocol = 35057
 	Protocol_Notification_LobbyCheck                    Protocol = 36000
 	Protocol_Notification_EventContentReddotCheck       Protocol = 36001
 	Protocol_ProofToken_RequestQuestion                 Protocol = 37000

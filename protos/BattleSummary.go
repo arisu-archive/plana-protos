@@ -17,6 +17,7 @@ type BattleSummary struct {
 	Winner                  BattleSummaryWinnerDefault `json:",omitzero"`
 	EndType                 BattleEndType              `json:",omitempty,omitzero"`
 	EndFrame                int32                      `json:",omitempty,omitzero"`
+	RandomSequence          int32                      `json:",omitempty,omitzero"`
 	Group01Summary          *GroupSummary              `json:",omitempty,omitzero"`
 	Group02Summary          *GroupSummary              `json:",omitempty,omitzero"`
 	WeekDungeonSummary      *WeekDungeonSummary        `json:",omitempty,omitzero"`
@@ -26,6 +27,7 @@ type BattleSummary struct {
 	TacticalRelaySummary    *TacticalRelaySummary      `json:",omitempty,omitzero"`
 	ContinueCount           int32                      `json:",omitempty,omitzero"`
 	ElapsedRealtime         float32                    `json:",omitempty,omitzero"`
+	RandomSeed              int32                      `json:",omitempty,omitzero"`
 	IsAbort                 bool                       `json:",omitempty,omitzero"`
 	IsDefeatBattle          bool                       `json:",omitempty,omitzero"`
 }
@@ -41,7 +43,7 @@ func (x *BattleSummary) UnmarshalJSON(data []byte) error {
 	v := aliasBattleSummary{
 		Winner: BattleSummaryWinnerDefault("None"),
 	}
-	if err := json.Unmarshal(data, &v); err != nil { //nolint:musttag // alias inherits json tags from the source struct via `type aliasT T`; linter walks the AST and misses the inheritance.
+	if err := json.Unmarshal(data, &v); err != nil { //nolint:musttag // The alias inherits the source struct's JSON tags.
 		return fmt.Errorf("unmarshal BattleSummary: %w", err)
 	}
 	*x = BattleSummary(v)

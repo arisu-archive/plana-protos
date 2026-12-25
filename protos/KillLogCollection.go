@@ -30,11 +30,10 @@ func (c *KillLogCollection) UnmarshalJSON(data []byte) error {
 	}
 	out := make([]*KillLog, 0, len(m))
 	for k, v := range m {
-		id, err := strconv.Atoi(k)
+		id, err := strconv.ParseInt(k, 10, 32)
 		if err != nil {
 			return fmt.Errorf("KillLogCollection: parse key %q: %w", k, err)
 		}
-		//nolint:gosec // It is safe to convert int to int32 here because the input is from a JSON map key which is a string representation of an integer.
 		out = append(out, &KillLog{Frame: v, EntityId: &EntityId{UniqueId: int32(id)}})
 	}
 	*c = KillLogCollection(out)

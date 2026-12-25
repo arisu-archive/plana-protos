@@ -5,8 +5,8 @@ import (
 )
 
 type SystemAssistInfo struct {
-	AssistType       SystemAssistType `json:",omitempty,omitzero"`
-	ContentType      flatdata.ContentType
-	StageId          int64 `json:",omitempty,omitzero"`
+	AssistType       SystemAssistType     `json:",omitempty,omitzero"`
+	ContentType      flatdata.ContentType `json:",omitempty,omitzero"`
+	StageId          int64                `json:",omitempty,omitzero"`
 	AssistCharacters []*SystemAssistCharacter
 }

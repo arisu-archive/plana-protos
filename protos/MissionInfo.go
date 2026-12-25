@@ -30,10 +30,10 @@ type MissionInfo struct {
 	CompleteConditionRewards      []*ParcelInfo
 	RewardIcon                    string `json:",omitempty,omitzero"`
 	Rewards                       []*ParcelInfo
-	DateAutoRefer                 flatdata.ContentType
-	ToastImagePath                string `json:",omitempty,omitzero"`
-	DisplayOrder                  int64  `json:",omitempty,omitzero"`
-	HasFollowingMission           bool   `json:",omitempty,omitzero"`
+	DateAutoRefer                 flatdata.ContentType `json:",omitempty,omitzero"`
+	ToastImagePath                string               `json:",omitempty,omitzero"`
+	DisplayOrder                  int64                `json:",omitempty,omitzero"`
+	HasFollowingMission           bool                 `json:",omitempty,omitzero"`
 	Shortcuts                     []string
 	ChallengeStageId              int64 `json:",omitempty,omitzero"`
 	IsCompleteExtensionTime       bool  `json:",omitempty,omitzero"`

@@ -5,6 +5,6 @@ import (
 )
 
 type ClearDeckKey struct {
-	ContentType flatdata.ContentType
+	ContentType flatdata.ContentType `json:",omitempty,omitzero"`
 	Arguments   []int64
 }

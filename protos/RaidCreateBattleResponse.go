@@ -6,4 +6,5 @@ type RaidCreateBattleResponse struct {
 	RaidBattleDB      *RaidBattleDB      `json:",omitempty,omitzero"`
 	AccountCurrencyDB *AccountCurrencyDB `json:",omitempty,omitzero"`
 	AssistCharacterDB *AssistCharacterDB `json:",omitempty,omitzero"`
+	BattleSeed        int32              `json:",omitempty,omitzero"`
 }
