@@ -27,6 +27,7 @@ const (
 	WebAPIErrorCode_FunctionTimeoutError                           WebAPIErrorCode = 21
 	WebAPIErrorCode_DBDistributeTransactionError                   WebAPIErrorCode = 22
 	WebAPIErrorCode_OccasionalJobError                             WebAPIErrorCode = 23
+	WebAPIErrorCode_PublisherAccountIdMismatch                     WebAPIErrorCode = 24
 	WebAPIErrorCode_FailedToConsumeParcel                          WebAPIErrorCode = 100
 	WebAPIErrorCode_InvalidString                                  WebAPIErrorCode = 200
 	WebAPIErrorCode_InvalidStringLength                            WebAPIErrorCode = 201
@@ -81,6 +82,9 @@ const (
 	WebAPIErrorCode_InappositeCallnameRestricted                   WebAPIErrorCode = 1029
 	WebAPIErrorCode_AccountContentBan                              WebAPIErrorCode = 1030
 	WebAPIErrorCode_InvalidAccountOptionsRequest                   WebAPIErrorCode = 1031
+	WebAPIErrorCode_AccountMigrationLookupFailed                   WebAPIErrorCode = 1032
+	WebAPIErrorCode_AccountMigrationUrlTooManyRequests             WebAPIErrorCode = 1033
+	WebAPIErrorCode_AccountMigrationUrlFailed                      WebAPIErrorCode = 1034
 	WebAPIErrorCode_CharacterNotFound                              WebAPIErrorCode = 2000
 	WebAPIErrorCode_CharacterLocked                                WebAPIErrorCode = 2001
 	WebAPIErrorCode_CharacterAlreadyHas                            WebAPIErrorCode = 2002
@@ -528,6 +532,9 @@ const (
 	WebAPIErrorCode_MiniGameTankStageNotClear                      WebAPIErrorCode = 37047
 	WebAPIErrorCode_MiniGameTankInvalidBossId                      WebAPIErrorCode = 37048
 	WebAPIErrorCode_MiniGameTankCharacterLevelMax                  WebAPIErrorCode = 37049
+	WebAPIErrorCode_MiniGameRoadPuzzleSkillSelectRequired          WebAPIErrorCode = 37050
+	WebAPIErrorCode_MiniGameRoadPuzzleCannotSelectSkill            WebAPIErrorCode = 37051
+	WebAPIErrorCode_MiniGameRoadPuzzleCannotUseSkill               WebAPIErrorCode = 37052
 	WebAPIErrorCode_ProofTokenNotSubmitted                         WebAPIErrorCode = 38000
 	WebAPIErrorCode_SchoolDungeonInfoNotFound                      WebAPIErrorCode = 39000
 	WebAPIErrorCode_SchoolDungeonNotOpened                         WebAPIErrorCode = 39001
@@ -671,6 +678,7 @@ const (
 	WebAPIErrorCode_CharacterAdaptationAlreadyMaxStep              WebAPIErrorCode = 58009
 	WebAPIErrorCode_ClanAssistDeniedByCharacterAdaptation          WebAPIErrorCode = 58010
 	WebAPIErrorCode_EchelonDeniedByCharacterAdaptation             WebAPIErrorCode = 58011
+	WebAPIErrorCode_CharacterAdaptationPreSeasonNotCleared         WebAPIErrorCode = 58012
 	WebAPIErrorCode_PermanentMiniGameRewardNotReceivable           WebAPIErrorCode = 59000
 	WebAPIErrorCode_PermanentMiniGameNotEnoughSessionPoint         WebAPIErrorCode = 59001
 	WebAPIErrorCode_PermanentMiniGameNotSessionCostMode            WebAPIErrorCode = 59002

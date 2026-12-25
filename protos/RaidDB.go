@@ -7,13 +7,13 @@ import (
 
 type RaidDB struct {
 	Owner                         *RaidMemberDescription `json:",omitempty,omitzero"`
-	ContentType                   flatdata.ContentType
-	ServerId                      int64  `json:",omitempty,omitzero"`
-	UniqueId                      int64  `json:",omitempty,omitzero"`
-	SeasonId                      int64  `json:",omitempty,omitzero"`
-	Begin                         MxTime `json:",omitempty,omitzero"`
-	End                           MxTime `json:",omitempty,omitzero"`
-	PlayerCount                   int64  `json:",omitempty,omitzero"`
+	ContentType                   flatdata.ContentType   `json:",omitempty,omitzero"`
+	ServerId                      int64                  `json:",omitempty,omitzero"`
+	UniqueId                      int64                  `json:",omitempty,omitzero"`
+	SeasonId                      int64                  `json:",omitempty,omitzero"`
+	Begin                         MxTime                 `json:",omitempty,omitzero"`
+	End                           MxTime                 `json:",omitempty,omitzero"`
+	PlayerCount                   int64                  `json:",omitempty,omitzero"`
 	Tags                          []int32
 	SecretCode                    string              `json:",omitempty,omitzero"`
 	RaidState                     flatdata.RaidStatus `json:",omitempty,omitzero"`

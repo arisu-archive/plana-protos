@@ -6,11 +6,11 @@ import (
 )
 
 type ContentSaveDB struct {
-	ContentType                 flatdata.ContentType
-	AccountServerId             int64  `json:",omitempty,omitzero"`
-	CreateTime                  MxTime `json:",omitempty,omitzero"`
-	StageUniqueId               int64  `json:",omitempty,omitzero"`
-	LastEnterStageEchelonNumber int64  `json:",omitempty,omitzero"`
+	ContentType                 flatdata.ContentType `json:",omitempty,omitzero"`
+	AccountServerId             int64                `json:",omitempty,omitzero"`
+	CreateTime                  MxTime               `json:",omitempty,omitzero"`
+	StageUniqueId               int64                `json:",omitempty,omitzero"`
+	LastEnterStageEchelonNumber int64                `json:",omitempty,omitzero"`
 	StageEntranceFee            []*ParcelInfo
 	EnemyKillCountByUniqueId    *mapx.OrderedMap[int64, int64]
 	TacticClearTimeMscSum       int64  `json:",omitempty,omitzero"`
